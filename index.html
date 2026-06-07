@@ -241,10 +241,14 @@
             padding: 12px;
             z-index: 500;
             min-width: 260px;
+            max-height: 420px;
+            overflow-y: auto;
             box-shadow: 0 4px 20px rgba(0,0,0,0.5);
             font-size: 12px;
             display: none;
         }
+        .file-browser::-webkit-scrollbar { width: 6px; }
+        .file-browser::-webkit-scrollbar-thumb { background: #424242; border-radius: 3px; }
         .file-browser.open { display: block; }
         .file-browser h4 { color: #4ec9b0; margin-bottom: 8px; font-size: 12px; letter-spacing: 0.5px; }
         .file-entry { margin-bottom: 10px; border-bottom: 1px solid #3c3c3c; padding-bottom: 8px; }
@@ -314,6 +318,47 @@
         #code::placeholder { color: var(--linenr); }
         #code::-webkit-scrollbar { width: 10px; }
         #code::-webkit-scrollbar-track { background: transparent; }
+
+        /* ── Autocomplete ── */
+        #autocomplete {
+            position: fixed;
+            background: #252526;
+            border: 1px solid var(--accent);
+            border-radius: 3px;
+            z-index: 9999;
+            max-height: 200px;
+            overflow-y: auto;
+            min-width: 220px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+            display: none;
+        }
+        #autocomplete::-webkit-scrollbar { width: 5px; }
+        #autocomplete::-webkit-scrollbar-thumb { background: #424242; border-radius: 3px; }
+        .ac-item {
+            padding: 5px 12px;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .ac-item:hover, .ac-item.ac-selected { background: var(--accent); color: white; }
+        .ac-item .ac-kind {
+            font-size: 10px;
+            color: var(--muted);
+            background: rgba(255,255,255,0.08);
+            padding: 1px 5px;
+            border-radius: 2px;
+            flex-shrink: 0;
+            min-width: 42px;
+            text-align: center;
+        }
+        .ac-item:hover .ac-kind, .ac-item.ac-selected .ac-kind { color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.15); }
+        .ac-item .ac-label { flex: 1; }
+        .ac-item .ac-detail { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+        .ac-item:hover .ac-detail, .ac-item.ac-selected .ac-detail { color: rgba(255,255,255,0.6); }
         #code::-webkit-scrollbar-thumb { background: #424242; border-radius: 5px; }
 
         /* ── Panel Divider + Terminal ── */
@@ -390,6 +435,19 @@
         .error { color: var(--red); }
         .success { color: var(--green); }
 
+        .file-list-item {
+            padding: 5px 10px;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--muted);
+            cursor: pointer;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .file-list-item:hover { background: rgba(255,255,255,0.06); color: var(--text); }
+        .file-list-item.active-file { color: var(--accent2); background: rgba(78,201,176,0.08); }
+
 
 
         /* mini run button in tab area */
@@ -402,15 +460,7 @@
 </head>
 <body>
 
-<!-- Title Bar -->
-<div class="titlebar">
-    <div class="titlebar-dots">
-        <div class="dot dot-red"></div>
-        <div class="dot dot-yellow"></div>
-        <div class="dot dot-green"></div>
-    </div>
-    <div class="titlebar-title">Pseudocode Runner — main.txt</div>
-</div>
+
 
 <!-- Menu Bar -->
 <div class="menubar">
@@ -435,7 +485,23 @@
             <div class="dropdown-item" onclick="editorCmd('paste')">Paste <span class="shortcut">Ctrl+V</span></div>
             <div class="dropdown-separator"></div>
             <div class="dropdown-item" onclick="openFind()">Find <span class="shortcut">Ctrl+F</span></div>
-            <div class="dropdown-item" onclick="openReplace()">Replace <span class="shortcut">Ctrl+H</span></div>
+        </div>
+    </div>
+    <div class="menu-item" id="boilerplate-menu" onclick="toggleMenu('boilerplate-menu')">
+        Boilerplates
+        <div class="dropdown">
+            <div class="dropdown-item" onclick="insertBoilerplate('if')">IF … ELSE … ENDIF</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('case')">CASE OF … ENDCASE</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('while')">WHILE … ENDWHILE</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('repeat')">REPEAT … UNTIL</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('for')">FOR … NEXT</div>
+            <div class="dropdown-separator"></div>
+            <div class="dropdown-item" onclick="insertBoilerplate('procedure')">PROCEDURE</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('function')">FUNCTION</div>
+            <div class="dropdown-separator"></div>
+            <div class="dropdown-item" onclick="insertBoilerplate('readfile')">Read from File</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('writefile')">Write to File</div>
+            <div class="dropdown-item" onclick="insertBoilerplate('appendfile')">Append to File</div>
         </div>
     </div>
     <div class="menu-item" id="view-menu" onclick="toggleMenu('view-menu')">
@@ -462,6 +528,14 @@
             <div class="dropdown-item" onclick="openFeedback()">Feedback / Report a Bug</div>
         </div>
     </div>
+    <div class="menu-item" id="support-menu" onclick="toggleMenu('support-menu')">
+        Support
+        <div class="dropdown">
+            <div class="dropdown-item" onclick="window.open('https://www.bkash.com','_blank'); document.querySelectorAll('.menu-item.open').forEach(m=>m.classList.remove('open'))">bKash</div>
+            <div class="dropdown-separator"></div>
+            <div class="dropdown-item" style="opacity:0.5; cursor:default;">Bank Transfer</div>
+        </div>
+    </div>
 </div>
 
 <!-- Main -->
@@ -469,7 +543,7 @@
 
     <!-- Activity Bar -->
     <div class="activity-bar">
-        <div class="activity-icon active" title="Explorer" onclick="toggleFileBrowser()">&#x1F4C2;</div>
+        <div class="activity-icon active" title="Explorer" onclick="switchPanelTab('files')">&#x1F4C2;</div>
         <div class="activity-icon" title="Search" onclick="toggleFind()">&#x1F50D;</div>
         <div class="activity-icon" title="Run" onclick="startRunner()">&#x25B6;</div>
     </div>
@@ -486,9 +560,9 @@
         </div>
 
         <!-- Code Editor -->
-        <div class="editor-wrapper">
+        <div class="editor-wrapper" style="position:relative;">
             <div class="line-numbers" id="line-numbers">1</div>
-            <textarea id="code" oninput="updateLineNumbers()" onscroll="syncScroll()" spellcheck="false" placeholder="DECLARE age : INTEGER
+            <textarea id="code" oninput="updateLineNumbers(); triggerAutocomplete(event)" onscroll="syncScroll()" onkeydown="handleACKeydown(event)" spellcheck="false" placeholder="DECLARE age : INTEGER
 INPUT age
 IF age >= 18 THEN
     PRINT &quot;You are eligible to vote.&quot;
@@ -496,13 +570,20 @@ ELSE
     PRINT &quot;You are not old enough to vote.&quot;
 ENDIF"></textarea>
         </div>
+        <div id="autocomplete"></div>
+
+        <!-- Resize Handle -->
+        <div id="panel-resize-handle" style="height:4px; background:transparent; cursor:row-resize; flex-shrink:0; border-top:1px solid var(--border); transition: background 0.15s;" onmouseenter="this.style.background='var(--accent)'" onmouseleave="this.style.background='transparent'"></div>
+
+        <!-- Panel Container (resizable) -->
+        <div id="panel-container" style="height:200px; flex-shrink:0; display:flex; flex-direction:column; overflow:hidden;">
 
         <!-- Panel Header -->
         <div class="panel-divider">
-            <div class="panel-tab active">Terminal</div>
-            <div class="panel-tab">Output</div>
-            <div class="panel-tab">Problems</div>
-            <div class="panel-tab" onclick="toggleFileBrowser()" title="View available files" style="color:#4ec9b0;" id="files-tab">📁 Files (5)</div>
+            <div class="panel-tab active" id="tab-terminal" onclick="switchPanelTab('terminal')">Terminal</div>
+            <div class="panel-tab" id="tab-output" onclick="switchPanelTab('output')">Output</div>
+            <div class="panel-tab" id="tab-problems" onclick="switchPanelTab('problems')">Problems</div>
+            <div class="panel-tab" id="tab-files" onclick="switchPanelTab('files')" style="color:#4ec9b0;">📁 Files (5)</div>
             <div class="panel-actions">
                 <button class="panel-btn" onclick="startRunner()">
                     <span class="run-icon">▶</span> Run Code
@@ -511,8 +592,38 @@ ENDIF"></textarea>
         </div>
 
         <!-- Terminal / Console -->
-        <div id="console"><span style="color:#aaaaaa">— Pseudocode Runner ready. Press ▶ Run Code to execute. —
+        <div id="panel-terminal" style="flex:1; min-height:0;">
+            <div id="console" style="height:100%; background:var(--terminal); color:var(--console-text); padding:8px 16px; font-family:'JetBrains Mono','Consolas',monospace; font-size:13px; line-height:20px; white-space:pre-wrap; overflow-y:auto;"><span style="color:#aaaaaa">— Pseudocode Runner ready. Press ▶ Run Code to execute. —
 </span></div>
+        </div>
+
+        <!-- Output Panel -->
+        <div id="panel-output" style="display:none; flex:1; min-height:0; background:var(--terminal); color:var(--console-text); padding:8px 16px; font-family:'JetBrains Mono','Consolas',monospace; font-size:13px; line-height:20px; white-space:pre-wrap; overflow-y:auto;">
+            <span style="color:#aaaaaa">— Run your code to see output here. —</span>
+        </div>
+
+        <!-- Problems Panel -->
+        <div id="panel-problems" style="display:none; flex:1; min-height:0; background:var(--terminal); color:var(--console-text); padding:8px 16px; font-family:'JetBrains Mono','Consolas',monospace; font-size:13px; line-height:20px; white-space:pre-wrap; overflow-y:auto;">
+            <span style="color:#aaaaaa">— No problems detected. —</span>
+        </div>
+
+        <!-- Files Panel -->
+        <div id="panel-files" style="display:none; flex:1; min-height:0; background:var(--terminal); overflow:hidden; flex-direction:column;">
+            <div style="display:flex; height:100%;">
+                <!-- File list sidebar -->
+                <div id="file-list-sidebar" style="width:140px; border-right:1px solid var(--border); padding:6px 0; flex-shrink:0; overflow-y:auto;">
+                    <div class="file-list-item active-file" onclick="viewDummyFile('students.txt')" data-file="students.txt">📄 students.txt</div>
+                    <div class="file-list-item" onclick="viewDummyFile('scores.txt')" data-file="scores.txt">📄 scores.txt</div>
+                    <div class="file-list-item" onclick="viewDummyFile('names.txt')" data-file="names.txt">📄 names.txt</div>
+                    <div class="file-list-item" onclick="viewDummyFile('prices.txt')" data-file="prices.txt">📄 prices.txt</div>
+                    <div class="file-list-item" onclick="viewDummyFile('words.txt')" data-file="words.txt">📄 words.txt</div>
+                </div>
+                <!-- File content viewer -->
+                <div id="file-content-viewer" style="flex:1; padding:8px 14px; font-family:'JetBrains Mono','Consolas',monospace; font-size:12px; line-height:20px; color:var(--console-text); overflow-y:auto; white-space:pre;"></div>
+            </div>
+        </div>
+
+        </div><!-- /panel-container -->
 
         <!-- Find & Replace Bar -->
         <div id="find-bar" style="display:none; flex-direction:column; background:#252526; border-top:1px solid #3c3c3c; padding:6px 12px; gap:6px; flex-shrink:0;">
@@ -529,33 +640,13 @@ ENDIF"></textarea>
             </div>
         </div>
 
-        <!-- File Browser -->
-        <div class="file-browser" id="file-browser">
-            <h4>📁 AVAILABLE DUMMY FILES</h4>
-            <div class="file-entry">
-                <div class="file-name">students.txt</div>
-                <div class="file-preview">Alice,18,A<br>Bob,17,B<br>Charlie,19,A<br><span style="color:#5a5a5a">+ 2 more lines</span></div>
-            </div>
-            <div class="file-entry">
-                <div class="file-name">scores.txt</div>
-                <div class="file-preview">85, 92, 78, 95, 61...<br><span style="color:#5a5a5a">10 lines of INTEGER scores</span></div>
-            </div>
-            <div class="file-entry">
-                <div class="file-name">names.txt</div>
-                <div class="file-preview">Alice, Bob, Charlie...<br><span style="color:#5a5a5a">8 lines of STRING names</span></div>
-            </div>
-            <div class="file-entry">
-                <div class="file-name">prices.txt</div>
-                <div class="file-preview">12.99, 5.49, 3.75...<br><span style="color:#5a5a5a">8 lines of REAL prices</span></div>
-            </div>
-            <div class="file-entry">
-                <div class="file-name">words.txt</div>
-                <div class="file-preview">apple, banana, cherry...<br><span style="color:#5a5a5a">7 lines of STRING words</span></div>
-            </div>
-        </div>
-
     </div><!-- /editor-area -->
 </div><!-- /main -->
+
+<!-- Status Bar -->
+<div style="background:var(--bg); height:20px; display:flex; align-items:center; justify-content:flex-end; padding:0 12px; flex-shrink:0; border-top:1px solid var(--border);">
+    <span style="font-size:11px; color:var(--muted); letter-spacing:0.3px;">v1.2.25</span>
+</div>
 
 
 
@@ -602,12 +693,200 @@ ENDIF"></textarea>
         const input = document.getElementById('code').value;
         const consoleDiv = document.getElementById('console');
         consoleDiv.innerHTML = "";
+        document.getElementById('panel-output').innerHTML = '';
+        document.getElementById('panel-problems').innerHTML = '';
         context = {};
         varTypes = {};
         lines = input.split('\n');
         currentLine = 0;
+        whileStack = [];
+        repeatStack = [];
+        openFiles = {};
+        filePointers = {};
+        switchPanelTab('terminal');
         processLines();
     }
+
+    // ── Autocomplete System ──
+    const AC_KEYWORDS = [
+        // Keywords
+        { label: 'DECLARE', kind: 'kw',   detail: 'DECLARE var : TYPE',        insert: 'DECLARE  : ' },
+        { label: 'INPUT',   kind: 'kw',   detail: 'Read from user',             insert: 'INPUT '  },
+        { label: 'OUTPUT',  kind: 'kw',   detail: 'Print to console',           insert: 'OUTPUT ' },
+        { label: 'PRINT',   kind: 'kw',   detail: 'Print to console',           insert: 'PRINT '  },
+        { label: 'IF',      kind: 'kw',   detail: 'IF … THEN … ENDIF',         insert: 'IF  THEN\n    \nENDIF' },
+        { label: 'ELSE',    kind: 'kw',   detail: 'ELSE branch',                insert: 'ELSE' },
+        { label: 'ENDIF',   kind: 'kw',   detail: 'End IF block',               insert: 'ENDIF' },
+        { label: 'CASE OF', kind: 'kw',   detail: 'CASE OF … ENDCASE',         insert: 'CASE OF \n    : \n    OTHERWISE : \nENDCASE' },
+        { label: 'ENDCASE', kind: 'kw',   detail: 'End CASE block',             insert: 'ENDCASE' },
+        { label: 'WHILE',   kind: 'kw',   detail: 'WHILE … ENDWHILE',          insert: 'WHILE \n    \nENDWHILE' },
+        { label: 'ENDWHILE',kind: 'kw',   detail: 'End WHILE block',            insert: 'ENDWHILE' },
+        { label: 'REPEAT',  kind: 'kw',   detail: 'REPEAT … UNTIL',            insert: 'REPEAT\n    \nUNTIL ' },
+        { label: 'UNTIL',   kind: 'kw',   detail: 'End REPEAT block',           insert: 'UNTIL ' },
+        { label: 'FOR',     kind: 'kw',   detail: 'FOR … TO … NEXT',           insert: 'FOR  <-- 1 TO 10\n    \nNEXT ' },
+        { label: 'NEXT',    kind: 'kw',   detail: 'End FOR loop',               insert: 'NEXT ' },
+        { label: 'CALL',    kind: 'kw',   detail: 'Call a procedure',           insert: 'CALL ' },
+        { label: 'RETURN',  kind: 'kw',   detail: 'Return value',               insert: 'RETURN ' },
+        { label: 'PROCEDURE',kind:'kw',   detail: 'Define a procedure',         insert: 'PROCEDURE ()\n    \nENDPROCEDURE' },
+        { label: 'ENDPROCEDURE',kind:'kw',detail: 'End PROCEDURE',              insert: 'ENDPROCEDURE' },
+        { label: 'FUNCTION',kind: 'kw',   detail: 'Define a function',          insert: 'FUNCTION () RETURNS \n    \nENDFUNCTION' },
+        { label: 'ENDFUNCTION',kind:'kw', detail: 'End FUNCTION',               insert: 'ENDFUNCTION' },
+        { label: 'RETURNS', kind: 'kw',   detail: 'Return type of function',    insert: 'RETURNS ' },
+        { label: 'OPENFILE',kind: 'kw',   detail: 'Open a file',                insert: 'OPENFILE "" FOR READ' },
+        { label: 'CLOSEFILE',kind:'kw',   detail: 'Close a file',               insert: 'CLOSEFILE ""' },
+        { label: 'READFILE',kind: 'kw',   detail: 'Read from file',             insert: 'READFILE "", ' },
+        { label: 'WRITEFILE',kind:'kw',   detail: 'Write to file',              insert: 'WRITEFILE "", ' },
+        { label: 'EOF',     kind: 'fn',   detail: 'End of file check',          insert: 'EOF("")' },
+        { label: 'AND',     kind: 'op',   detail: 'Logical AND',                insert: 'AND ' },
+        { label: 'OR',      kind: 'op',   detail: 'Logical OR',                 insert: 'OR ' },
+        { label: 'NOT',     kind: 'op',   detail: 'Logical NOT',                insert: 'NOT ' },
+        { label: 'MOD',     kind: 'op',   detail: 'Modulo',                     insert: 'MOD ' },
+        { label: 'DIV',     kind: 'op',   detail: 'Integer division',           insert: 'DIV ' },
+        { label: 'TRUE',    kind: 'val',  detail: 'Boolean true',               insert: 'TRUE' },
+        { label: 'FALSE',   kind: 'val',  detail: 'Boolean false',              insert: 'FALSE' },
+        { label: 'OTHERWISE',kind:'kw',   detail: 'Default CASE branch',        insert: 'OTHERWISE : ' },
+        { label: 'THEN',    kind: 'kw',   detail: 'THEN (part of IF)',          insert: 'THEN' },
+        // Types
+        { label: 'INTEGER', kind: 'type', detail: 'Whole number',               insert: 'INTEGER' },
+        { label: 'REAL',    kind: 'type', detail: 'Decimal number',             insert: 'REAL' },
+        { label: 'CHAR',    kind: 'type', detail: 'Single character',           insert: 'CHAR' },
+        { label: 'STRING',  kind: 'type', detail: 'Text value',                 insert: 'STRING' },
+        { label: 'BOOLEAN', kind: 'type', detail: 'TRUE or FALSE',              insert: 'BOOLEAN' },
+        // Files
+        { label: 'READ',    kind: 'val',  detail: 'Open for reading',           insert: 'READ' },
+        { label: 'WRITE',   kind: 'val',  detail: 'Open for writing',           insert: 'WRITE' },
+        { label: 'APPEND',  kind: 'val',  detail: 'Open for appending',         insert: 'APPEND' },
+        // Dummy files
+        { label: '"students.txt"', kind: 'file', detail: '5 lines',            insert: '"students.txt"' },
+        { label: '"scores.txt"',   kind: 'file', detail: '10 lines',            insert: '"scores.txt"' },
+        { label: '"names.txt"',    kind: 'file', detail: '8 lines',             insert: '"names.txt"' },
+        { label: '"prices.txt"',   kind: 'file', detail: '8 lines',             insert: '"prices.txt"' },
+        { label: '"words.txt"',    kind: 'file', detail: '7 lines',             insert: '"words.txt"' },
+    ];
+
+    let acIndex = -1;
+    let acMatches = [];
+    let acWordStart = 0;
+
+    function getCurrentWord(textarea) {
+        const pos = textarea.selectionStart;
+        const text = textarea.value.substring(0, pos);
+        const lineStart = text.lastIndexOf('\n') + 1;
+        const lineText = text.substring(lineStart);
+        // Get the last "word" (letters only, or quote-started for file names)
+        const match = lineText.match(/[A-Z"a-z_][A-Za-z_"]*$/i);
+        return match ? { word: match[0], start: pos - match[0].length } : { word: '', start: pos };
+    }
+
+    function triggerAutocomplete() {
+        const ta = document.getElementById('code');
+        const { word } = getCurrentWord(ta);
+        const ac = document.getElementById('autocomplete');
+
+        if (!word || word.length < 1) { ac.style.display = 'none'; return; }
+
+        // Build matches from keywords + declared vars
+        const upper = word.toUpperCase();
+        const varSuggestions = Object.keys(varTypes).map(v => ({
+            label: v, kind: 'var', detail: varTypes[v], insert: v
+        }));
+        const all = [...AC_KEYWORDS, ...varSuggestions];
+        acMatches = all.filter(s => s.label.toUpperCase().startsWith(upper) && s.label.toUpperCase() !== upper);
+        acIndex = -1;
+
+        if (!acMatches.length) { ac.style.display = 'none'; return; }
+
+        // Position dropdown at caret
+        const coords = getCaretCoords(ta);
+        ac.style.left = coords.x + 'px';
+        ac.style.top  = coords.y + 'px';
+        ac.style.display = 'block';
+        renderAC();
+    }
+
+    function renderAC() {
+        const ac = document.getElementById('autocomplete');
+        ac.innerHTML = acMatches.slice(0, 12).map((m, i) =>
+            `<div class="ac-item${i === acIndex ? ' ac-selected' : ''}" onmousedown="applyAC(${i})">
+                <span class="ac-kind">${m.kind}</span>
+                <span class="ac-label">${m.label}</span>
+                <span class="ac-detail">${m.detail}</span>
+            </div>`
+        ).join('');
+    }
+
+    function applyAC(i) {
+        if (i === undefined) i = acIndex < 0 ? 0 : acIndex;
+        const match = acMatches[i];
+        if (!match) return;
+        const ta = document.getElementById('code');
+        const { word, start } = getCurrentWord(ta);
+        const pos = ta.selectionStart;
+        const before = ta.value.substring(0, start);
+        const after = ta.value.substring(pos);
+        ta.value = before + match.insert + after;
+        // Place cursor sensibly — before first space or end
+        const insertPos = start + match.insert.length;
+        ta.selectionStart = ta.selectionEnd = insertPos;
+        ta.focus();
+        document.getElementById('autocomplete').style.display = 'none';
+        acMatches = [];
+        updateLineNumbers();
+        const tab = tabs.find(t => t.id === activeTabId);
+        if (tab) tab.code = ta.value;
+    }
+
+    function handleACKeydown(e) {
+        const ac = document.getElementById('autocomplete');
+        if (ac.style.display === 'none') return;
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            acIndex = Math.min(acIndex + 1, Math.min(acMatches.length, 12) - 1);
+            renderAC();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            acIndex = Math.max(acIndex - 1, 0);
+            renderAC();
+        } else if (e.key === 'Tab' || e.key === 'Enter') {
+            if (acMatches.length > 0) {
+                e.preventDefault();
+                applyAC(acIndex < 0 ? 0 : acIndex);
+            }
+        } else if (e.key === 'Escape') {
+            ac.style.display = 'none';
+        }
+    }
+
+    function getCaretCoords(textarea) {
+        const div = document.createElement('div');
+        const style = window.getComputedStyle(textarea);
+        ['fontFamily','fontSize','fontWeight','lineHeight','padding','border',
+         'boxSizing','whiteSpace','overflowWrap','wordWrap','tabSize'].forEach(p => div.style[p] = style[p]);
+        div.style.position = 'fixed';
+        div.style.visibility = 'hidden';
+        div.style.whiteSpace = 'pre-wrap';
+        div.style.width = textarea.offsetWidth + 'px';
+        document.body.appendChild(div);
+        const text = textarea.value.substring(0, textarea.selectionStart);
+        div.textContent = text;
+        const span = document.createElement('span');
+        span.textContent = '|';
+        div.appendChild(span);
+        const rect = textarea.getBoundingClientRect();
+        const spanRect = span.getBoundingClientRect();
+        document.body.removeChild(div);
+        return {
+            x: Math.min(rect.left + (span.offsetLeft - textarea.scrollLeft), window.innerWidth - 250),
+            y: rect.top + (span.offsetTop - textarea.scrollTop) + parseInt(style.lineHeight) + 2
+        };
+    }
+
+    // Close autocomplete on click outside
+    document.addEventListener('mousedown', (e) => {
+        if (!e.target.closest('#autocomplete') && e.target.id !== 'code') {
+            document.getElementById('autocomplete').style.display = 'none';
+        }
+    });
 
     function resolveEOF(expr) {
         return expr.replace(/EOF\s*\(\s*"([^"]+)"\s*\)/gi, (match, fname) => {
@@ -630,7 +909,10 @@ ENDIF"></textarea>
             try {
                 if (upperLine.startsWith('DECLARE')) {
                     let declaration = line.replace(/DECLARE/i, '').trim();
+                    if (declaration.includes('<--') || declaration.includes('←')) throw new Error(`Twin you dont use '<--' to declare a variable 🥀💔`);
+                    if (/=(?!=)/.test(declaration)) throw new Error(`Twin you dont use '=' to declare a variable 🥀💔`);
                     let [vars, type] = declaration.split(':').map(s => s.trim());
+                    if (!type) throw new Error(`Twin, use ':' to declare a variable. E.g. DECLARE x : INTEGER`);
                     vars.split(',').forEach(v => varTypes[v.trim().toLowerCase()] = type.toUpperCase());
                 } 
                 else if (upperLine.startsWith('INPUT')) {
@@ -638,7 +920,11 @@ ENDIF"></textarea>
                     if (!varTypes.hasOwnProperty(varName)) throw new Error(`Variable '${varName}' not declared.`);
                     document.getElementById('console').innerHTML += `<span class="console-prompt">&gt; </span>`;
                     let val = await waitForInput();
-                    context[varName] = isNaN(val) ? val : parseFloat(val);
+                    // Parse typed value into correct JS type
+                    if (val.toUpperCase() === 'TRUE') context[varName] = true;
+                    else if (val.toUpperCase() === 'FALSE') context[varName] = false;
+                    else if (!isNaN(val) && val.trim() !== '') context[varName] = parseFloat(val);
+                    else context[varName] = val;
                     document.getElementById('console').innerHTML += val + "<br>";
                 }
                 else if (upperLine.startsWith('IF')) {
@@ -649,7 +935,10 @@ ENDIF"></textarea>
                         .replace(/\bNOT\b/gi, '!')
                         .replace(/<>/g, '!=')
                         .replace(/(?<![<>!])=(?!=)/g, '==')
+                        .replace(/\bTRUE\b/gi, 'true')
+                        .replace(/\bFALSE\b/gi, 'false')
                         .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                            if (m === 'true' || m === 'false') return m;
                             const key = m.toLowerCase();
                             return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
                         });
@@ -869,7 +1158,9 @@ ENDIF"></textarea>
                         let expr = resolveEOF(cond)
                             .replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||').replace(/\bNOT\b/gi, '!')
                             .replace(/<>/g, '!=').replace(/(?<![<>!])=(?!=)/g, '==')
+                            .replace(/\bTRUE\b/gi, 'true').replace(/\bFALSE\b/gi, 'false')
                             .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                                if (m === 'true' || m === 'false') return m;
                                 const key = m.toLowerCase();
                                 return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
                             });
@@ -893,7 +1184,9 @@ ENDIF"></textarea>
                         let expr = loop.condition
                             .replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||').replace(/\bNOT\b/gi, '!')
                             .replace(/<>/g, '!=').replace(/(?<![<>!])=(?!=)/g, '==')
+                            .replace(/\bTRUE\b/gi, 'true').replace(/\bFALSE\b/gi, 'false')
                             .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                                if (m === 'true' || m === 'false') return m;
                                 const key = m.toLowerCase();
                                 return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
                             });
@@ -913,7 +1206,9 @@ ENDIF"></textarea>
                     let expr = resolveEOF(condition)
                         .replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||').replace(/\bNOT\b/gi, '!')
                         .replace(/<>/g, '!=').replace(/(?<![<>!])=(?!=)/g, '==')
+                        .replace(/\bTRUE\b/gi, 'true').replace(/\bFALSE\b/gi, 'false')
                         .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                            if (m === 'true' || m === 'false') return m;
                             const key = m.toLowerCase();
                             return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
                         });
@@ -926,8 +1221,9 @@ ENDIF"></textarea>
                     }
                 }
 
-                else if (line.includes('<--') || line.includes('←') || line.includes('—') || /^[a-zA-Z_][a-zA-Z0-9_]*\s*=(?!=)/.test(line)) {
-                    if (!line.includes('<--') && !line.includes('←') && !line.includes('—') && /^[a-zA-Z_][a-zA-Z0-9_]*\s*=(?!=)/.test(line)) throw new Error("Twin you dont use '=' to assaign a value 🥀💔");
+                else if (line.includes('<--') || line.includes('←') || line.includes('—') || /^[a-zA-Z_][a-zA-Z0-9_]*\s*=(?!=)/.test(line) || /^[a-zA-Z_][a-zA-Z0-9_]*\s*:(?!:)/.test(line)) {
+                    if (/^[a-zA-Z_][a-zA-Z0-9_]*\s*:(?!:)/.test(line) && !line.includes('<--') && !line.includes('←')) throw new Error(`Twin you dont use ':' to assaign a value 🥀💔`);
+                    if (!line.includes('<--') && !line.includes('←') && !line.includes('—') && /^[a-zA-Z_][a-zA-Z0-9_]*\s*=(?!=)/.test(line)) throw new Error(`Twin you dont use '=' to assaign a value 🥀💔`);
                     let [left, right] = line.split(/<--|\u2190\u2014|\u2190|(?<=[a-zA-Z0-9_])\s*=\s*(?!=)/).map(s => s.trim());
 
                     // Resolve function calls in RHS e.g. result <-- squared(5)
@@ -957,18 +1253,15 @@ ENDIF"></textarea>
 
                     // Division-by-Zero Protection
                     if (right.includes('/')) {
-                        try {
-                            let resolvedRight = right.replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
-                                const key = m.toLowerCase();
-                                return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
-                            });
-                            let divisorMatch = resolvedRight.match(/\/([^/]+)$/);
-                            if (divisorMatch) {
-                                let divisorVal = parseFloat(eval(divisorMatch[1].trim()));
-                                if (divisorVal === 0) throw new Error("Bro seriously tried to divide by zero🥀💔");
-                            }
-                        } catch(dzErr) {
-                            if (dzErr.message.includes("divide by zero")) throw dzErr;
+                        let resolvedRight = right.replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                            const key = m.toLowerCase();
+                            return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
+                        });
+                        let divisorMatch = resolvedRight.match(/\/\s*([^/]+)$/);
+                        if (divisorMatch) {
+                            let divisorVal;
+                            try { divisorVal = parseFloat(eval(divisorMatch[1].trim())); } catch(e) { divisorVal = NaN; }
+                            if (divisorVal === 0) throw new Error("Bro seriously tried to divide by zero🥀💔");
                         }
                     }
 
@@ -978,7 +1271,10 @@ ENDIF"></textarea>
                         .replace(/\bNOT\b/gi, '!')
                         .replace(/<>/g, '!=')
                         .replace(/(?<![<>!])=(?!=)/g, '==')
+                        .replace(/\bTRUE\b/gi, 'true')
+                        .replace(/\bFALSE\b/gi, 'false')
                         .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g, (m) => {
+                            if (m === 'true' || m === 'false') return m;
                             const key = m.toLowerCase();
                             return context.hasOwnProperty(key) ? JSON.stringify(context[key]) : m;
                         });
@@ -1008,15 +1304,26 @@ ENDIF"></textarea>
                         }
                     }
                     document.getElementById('console').innerHTML += output + "<br>";
+                    document.getElementById('panel-output').innerHTML += output + "<br>";
                 }
             } catch (e) {
-                document.getElementById('console').innerHTML += `<div class="error">error(line ${lineNum}): ${e.message}</div>`;
+                const errMsg = `<div class="error">error(line ${lineNum}): ${e.message}</div>`;
+                document.getElementById('console').innerHTML += errMsg;
+                document.getElementById('panel-problems').innerHTML += `<div class="error">⚠ Line ${lineNum}: ${e.message}</div>`;
+                updateProblemsBadge(true);
                 return;
             }
         }
         document.getElementById('console').innerHTML += `<span style="color:#aaaaaa">— Program exited —</span>\n`;
         const cons = document.getElementById('console');
         cons.scrollTop = cons.scrollHeight;
+        if (!document.getElementById('panel-output').innerHTML) {
+            document.getElementById('panel-output').innerHTML = '<span style="color:#aaaaaa">— No output produced. —</span>';
+        }
+        if (!document.getElementById('panel-problems').innerHTML) {
+            document.getElementById('panel-problems').innerHTML = '<span style="color:#4ec9b0">✔ No problems detected.</span>';
+        }
+        updateProblemsBadge(false);
     }
 
     // processBlock: runs the current lines/currentLine context (used for procedure bodies)
@@ -1262,6 +1569,143 @@ ENDIF"></textarea>
         document.querySelectorAll('.menu-item.open').forEach(m => m.classList.remove('open'));
     }
 
+    // ── Panel Tab Switching ──
+    function switchPanelTab(tab) {
+        const tabs_list = ['terminal','output','problems','files'];
+        tabs_list.forEach(t => {
+            const panel = document.getElementById('panel-' + t);
+            const tabEl = document.getElementById('tab-' + t);
+            if (panel) panel.style.display = t === tab ? (t === 'files' ? 'flex' : 'block') : 'none';
+            if (tabEl) {
+                tabEl.classList.toggle('active', t === tab);
+                if (t !== 'files') tabEl.style.color = '';
+            }
+        });
+        if (tab === 'files') viewDummyFile('students.txt');
+    }
+
+    function updateProblemsBadge(hasErrors) {
+        const tabEl = document.getElementById('tab-problems');
+        if (tabEl) tabEl.style.color = hasErrors ? 'var(--red)' : '';
+    }
+
+    function viewDummyFile(fname) {
+        // highlight active
+        document.querySelectorAll('.file-list-item').forEach(el => {
+            el.classList.toggle('active-file', el.dataset.file === fname);
+        });
+        const viewer = document.getElementById('file-content-viewer');
+        const data = fileSystem[fname];
+        if (!data) { viewer.textContent = '(file not found)'; return; }
+        viewer.innerHTML = '';
+        data.forEach((line, i) => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; gap:12px;';
+            row.innerHTML = `<span style="color:var(--linenr); user-select:none; min-width:20px; text-align:right;">${i+1}</span><span style="color:var(--console-text);">${line}</span>`;
+            viewer.appendChild(row);
+        });
+    }
+
+    // ── Boilerplate Declarations (all datatypes) ──
+    const DECLARES = `DECLARE myInteger : INTEGER
+DECLARE myReal : REAL
+DECLARE myChar : CHAR
+DECLARE myString : STRING
+DECLARE myBoolean : BOOLEAN`;
+
+    const BOILERPLATES = {
+        'if': `${DECLARES}
+
+myBoolean <-- TRUE
+
+IF myBoolean = TRUE THEN
+    OUTPUT "Condition is true"
+ELSE
+    OUTPUT "Condition is false"
+ENDIF`,
+        'case': `${DECLARES}
+
+myInteger <-- 1
+
+CASE OF myInteger
+    1 : OUTPUT "One"
+    2 : OUTPUT "Two"
+    OTHERWISE : OUTPUT "Other"
+ENDCASE`,
+        'while': `${DECLARES}
+
+myInteger <-- 0
+
+WHILE myInteger < 5
+    OUTPUT myInteger
+    myInteger <-- myInteger + 1
+ENDWHILE`,
+        'repeat': `${DECLARES}
+
+myInteger <-- 0
+
+REPEAT
+    OUTPUT myInteger
+    myInteger <-- myInteger + 1
+UNTIL myInteger = 5`,
+        'for': `${DECLARES}
+
+FOR myInteger <-- 1 TO 10
+    OUTPUT myInteger
+NEXT myInteger`,
+        'procedure': `${DECLARES}
+
+PROCEDURE Greet(name : STRING)
+    OUTPUT "Hello, " + name
+ENDPROCEDURE
+
+CALL Greet("World")`,
+        'function': `${DECLARES}
+
+FUNCTION Square(n : INTEGER) RETURNS INTEGER
+    RETURN n * n
+ENDFUNCTION
+
+myInteger <-- Square(5)
+OUTPUT myInteger`,
+        'readfile': `${DECLARES}
+DECLARE line : STRING
+
+OPENFILE "students.txt" FOR READ
+WHILE NOT EOF("students.txt")
+    READFILE "students.txt", line
+    OUTPUT line
+ENDWHILE
+CLOSEFILE "students.txt"`,
+        'writefile': `${DECLARES}
+DECLARE line : STRING
+
+line <-- "Hello, World!"
+OPENFILE "output.txt" FOR WRITE
+WRITEFILE "output.txt", line
+CLOSEFILE "output.txt"`,
+        'appendfile': `${DECLARES}
+DECLARE line : STRING
+
+line <-- "New entry"
+OPENFILE "students.txt" FOR APPEND
+WRITEFILE "students.txt", line
+CLOSEFILE "students.txt"`
+    };
+
+    function insertBoilerplate(type) {
+        document.querySelectorAll('.menu-item.open').forEach(m => m.classList.remove('open'));
+        const codeEl = document.getElementById('code');
+        const snippet = BOILERPLATES[type];
+        if (!snippet) return;
+        const current = codeEl.value;
+        codeEl.value = current ? current + '\n\n' + snippet : snippet;
+        const tab = tabs.find(t => t.id === activeTabId);
+        if (tab) tab.code = codeEl.value;
+        updateLineNumbers();
+        codeEl.scrollTop = codeEl.scrollHeight;
+    }
+
     // Sync textarea changes to active tab on every input
     document.getElementById('code').addEventListener('input', () => {
         const current = tabs.find(t => t.id === activeTabId);
@@ -1301,9 +1745,12 @@ ENDIF"></textarea>
     }
 
     function applyPanelState() {
-        // Terminal = panel-divider + console + find-bar
-        const termEls = [document.querySelector('.panel-divider'), document.getElementById('console'), document.getElementById('find-bar')];
-        termEls.forEach(el => { if (el) el.style.display = panelState.terminal ? '' : 'none'; });
+        // Terminal = panel-container + resize handle
+        const container = document.getElementById('panel-container');
+        const handle = document.getElementById('panel-resize-handle');
+        const findBar = document.getElementById('find-bar');
+        if (container) container.style.display = panelState.terminal ? 'flex' : 'none';
+        if (handle) handle.style.display = panelState.terminal ? '' : 'none';
 
         // Sidebar = activity bar
         const sidebar = document.querySelector('.activity-bar');
@@ -1313,6 +1760,37 @@ ENDIF"></textarea>
         const taskbar = document.querySelector('.menubar');
         if (taskbar) taskbar.style.display = panelState.taskbar ? '' : 'none';
     }
+
+    // ── Panel Resize (drag handle) ──
+    (function() {
+        const handle = document.getElementById('panel-resize-handle');
+        const container = document.getElementById('panel-container');
+        let dragging = false, startY = 0, startH = 0;
+
+        handle.addEventListener('mousedown', (e) => {
+            dragging = true;
+            startY = e.clientY;
+            startH = container.offsetHeight;
+            document.body.style.cursor = 'row-resize';
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            const delta = startY - e.clientY; // drag up = bigger
+            const newH = Math.max(80, Math.min(startH + delta, window.innerHeight * 0.75));
+            container.style.height = newH + 'px';
+            container.style.flexShrink = '0';
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (dragging) {
+                dragging = false;
+                document.body.style.cursor = '';
+                document.body.style.userSelect = '';
+            }
+        });
+    })();
 
     function setTheme(theme) {
         document.querySelectorAll('.menu-item.open').forEach(m => m.classList.remove('open'));
@@ -1438,16 +1916,12 @@ ENDIF"></textarea>
         }
         if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
             e.preventDefault();
-            openFind();
+            toggleFind();
         }
         if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); }
         if ((e.ctrlKey || e.metaKey) && e.key === '`') { e.preventDefault(); togglePanel('terminal'); }
         if ((e.ctrlKey || e.metaKey) && e.key === 'b') { e.preventDefault(); togglePanel('sidebar'); }
         if ((e.ctrlKey || e.metaKey) && e.key === 'm') { e.preventDefault(); togglePanel('taskbar'); }
-        if ((e.ctrlKey || e.metaKey) && e.key === 'h') {
-            e.preventDefault();
-            openReplace();
-        }
         if (e.key === 'Escape') closeFind();
         if (e.key === 'Enter' && document.getElementById('find-bar').style.display === 'flex'
             && (document.activeElement === document.getElementById('find-input')
